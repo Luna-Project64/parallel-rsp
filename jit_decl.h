@@ -5,7 +5,12 @@
 #endif
 
 #define JIT_DECL __fastcall
+
+#if defined(_WIN32) && !defined(__x86_64__) && !defined(_M_X64)
 #define JIT_VECTORDECL __vectorcall
+#else
+#define JIT_VECTORDECL
+#endif
 
 #ifdef HAS_FASTCALL
 #define JIT_UA_DECL __stdcall

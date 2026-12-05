@@ -4,6 +4,9 @@
 #include "rsp_jit.hpp"
 #endif
 #include <stdint.h>
+#ifdef DOWS
+#include <windows.h>
+#endif
 
 #include "Zilmar_Rsp.h"
 
@@ -167,7 +170,7 @@ extern "C"
 				    return true;
 			    case 0x1f08122c: /* YoshisStory */
 				    return true;
-			    case 0x1f38122c: /* 1080° Snowboarding */
+			    case 0x1f38122c: /* 1080ï¿½ Snowboarding */
 				    return true;
 			    case 0x1f681230: /* Zelda OoT / Zelda MM (J, J RevA) */
 				    return true;

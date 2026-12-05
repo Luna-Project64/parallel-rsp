@@ -348,7 +348,7 @@ void CPU::jit_begin_call(jit_state_t *_jit)
 
 void CPU::jit_end_call(jit_state_t *_jit, Func ptr)
 {
-	jit_finishi(ptr);
+	jit_finishi(reinterpret_cast<jit_pointer_t>(ptr));
 
 	// Workarounds weird Lightning behavior around register usage.
 	// It has been observed that EBX (V0) is clobbered on x86 Linux when
@@ -524,7 +524,7 @@ void CPU::jit_end_of_block(jit_state_t *_jit, uint32_t pc, const CPU::Instructio
 	if (forward)
 		jit_patch(forward);
 	jit_movi(JIT_REGISTER_NEXT_PC, pc);
-	jit_patch_abs(jit_jmpi(), thunks.enter_thunk);
+	jit_patch_abs(jit_jmpi(), reinterpret_cast<jit_pointer_t>(thunks.enter_thunk));
 }
 
 void CPU::jit_handle_impossible_delay_slot(jit_state_t *_jit, const InstructionInfo &info,
@@ -586,7 +586,7 @@ void CPU::jit_handle_impossible_delay_slot(jit_state_t *_jit, const InstructionI
 	else
 		jit_movi(JIT_REGISTER_NEXT_PC, last_info.branch_target);
 
-	jit_patch_abs(jit_jmpi(), thunks.enter_thunk);
+	jit_patch_abs(jit_jmpi(), reinterpret_cast<jit_pointer_t>(thunks.enter_thunk));
 
 	if (nobranch)
 		jit_patch(nobranch);
@@ -634,7 +634,7 @@ void CPU::jit_handle_delay_slot(jit_state_t *_jit, const InstructionInfo &last_i
 				jit_load_indirect_register(_jit, JIT_REGISTER_NEXT_PC);
 			else
 				jit_movi(JIT_REGISTER_NEXT_PC, last_info.branch_target);
-			jit_patch_abs(jit_jmpi(), thunks.enter_thunk);
+			jit_patch_abs(jit_jmpi(), reinterpret_cast<jit_pointer_t>(thunks.enter_thunk));
 			jit_patch(no_branch);
 		}
 	}
@@ -652,7 +652,7 @@ void CPU::jit_handle_delay_slot(jit_state_t *_jit, const InstructionInfo &last_i
 				jit_load_indirect_register(_jit, JIT_REGISTER_NEXT_PC);
 			else
 				jit_movi(JIT_REGISTER_NEXT_PC, last_info.branch_target);
-			jit_patch_abs(jit_jmpi(), thunks.enter_thunk);
+			jit_patch_abs(jit_jmpi(), reinterpret_cast<jit_pointer_t>(thunks.enter_thunk));
 		}
 	}
 }
@@ -678,7 +678,7 @@ void CPU::jit_exit_dynamic(jit_state_t *_jit, uint32_t pc, const InstructionInfo
 		// Common case.
 		// Immediately exit.
 		jit_movi(JIT_REGISTER_NEXT_PC, (pc + 4) & 0xffcu);
-		jit_patch_abs(jit_jmpi(), thunks.return_thunk);
+		jit_patch_abs(jit_jmpi(), reinterpret_cast<jit_pointer_t>(thunks.return_thunk));
 
 		// If we had a latent delay slot, we handle it here.
 		jit_patch(latent_delay_slot);
@@ -728,7 +728,7 @@ void CPU::jit_exit_dynamic(jit_state_t *_jit, uint32_t pc, const InstructionInfo
 		jit_patch(to_end);
 	}
 
-	jit_patch_abs(jit_jmpi(), thunks.return_thunk);
+	jit_patch_abs(jit_jmpi(), reinterpret_cast<jit_pointer_t>(thunks.return_thunk));
 }
 
 void CPU::jit_emit_store_operation(jit_state_t *_jit,
@@ -981,11 +981,16 @@ void CPU::jit_instruction(jit_state_t *_jit, uint32_t pc, uint32_t instr,
 		if (!vuop)
 		{
 			jit_pushargi(vt);
-			// this is hijacked to load xmm0
+#if defined(__x86_64__) || defined(_M_X64)
+			jit_ldxi_f(_XMM0, JIT_REGISTER_STATE, offsetof(CPUState, cp2.regs[vs].e));
+			jit_end_call(_jit, (Func)vuopv);
+			jit_stxi_f(offsetof(CPUState, cp2.regs[vd].e), JIT_REGISTER_STATE, _XMM0);
+#else
 			jit_ldxi_f(JIT_F0, JIT_REGISTER_STATE, offsetof(CPUState, cp2.regs[vs].e));
 			jit_end_call(_jit, (Func)vuopv);
 			// this is hijacked to store xmm0
 			jit_stxi_f(offsetof(CPUState, cp2.regs[vd].e), JIT_REGISTER_STATE, JIT_F0);
+#endif
 		}
 		else
 		{
@@ -1907,14 +1912,14 @@ void CPU::jit_handle_latent_delay_slot(jit_state_t *_jit, const InstructionInfo 
 			jit_movi(JIT_REGISTER_MODE, last_info.branch_target);
 
 		jit_stxi_i(offsetof(CPUState, branch_target), JIT_REGISTER_STATE, JIT_REGISTER_MODE);
-		jit_patch_abs(jit_jmpi(), thunks.enter_thunk);
+		jit_patch_abs(jit_jmpi(), reinterpret_cast<jit_pointer_t>(thunks.enter_thunk));
 	}
 	else
 	{
 		jit_movi(JIT_REGISTER_NEXT_PC, 0);
 		jit_stxi_i(offsetof(CPUState, has_delay_slot), JIT_REGISTER_STATE, JIT_REGISTER_NEXT_PC);
 		jit_ldxi_i(JIT_REGISTER_NEXT_PC, JIT_REGISTER_STATE, offsetof(CPUState, branch_target));
-		jit_patch_abs(jit_jmpi(), thunks.enter_thunk);
+		jit_patch_abs(jit_jmpi(), reinterpret_cast<jit_pointer_t>(thunks.enter_thunk));
 	}
 }
 
