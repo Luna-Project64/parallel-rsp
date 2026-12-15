@@ -18,8 +18,9 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
-set(CMAKE_INSTALL_RPATH /$ORIGIN/../lib)
-set(CMAKE_BUILD_RPATH /$ORIGIN/../lib)
+set(CMAKE_INSTALL_RPATH "$ORIGIN/../../rt")
+set(CMAKE_BUILD_RPATH "$ORIGIN/../../rt")
+set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
 
 # Optional: keep the source tree clean by using an out-of-source build.
 if("${CMAKE_SOURCE_DIR}" STREQUAL "${CMAKE_BINARY_DIR}")
@@ -131,10 +132,6 @@ if(PARALLEL_RSP_BAKED_LIGHTNING)
         ${PARALLEL_RSP_ROOT}/lightning/lib/lightning.c)
     target_include_directories(lightning PUBLIC
         ${PARALLEL_RSP_ROOT}/lightning/include)
-    if(WIN32)
-        target_sources(lightning PRIVATE ${PARALLEL_RSP_ROOT}/win32/mman/sys/mman.c)
-        target_include_directories(lightning PRIVATE ${PARALLEL_RSP_ROOT}/win32/mman)
-    endif()
     target_compile_options(lightning PRIVATE ${PARALLEL_RSP_CXX_FLAGS})
     target_link_libraries(parallel-rsp PRIVATE lightning)
 endif()

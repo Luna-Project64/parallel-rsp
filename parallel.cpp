@@ -4,9 +4,6 @@
 #include "rsp_jit.hpp"
 #endif
 #include <stdint.h>
-#ifdef DOWS
-#include <windows.h>
-#endif
 
 #include "Zilmar_Rsp.h"
 
