@@ -1,0 +1,30 @@
+name: Build (windows-2022)
+
+on:
+  push:
+    branches:
+      - zilmar-spec
+  pull_request:
+    branches:
+      - zilmar-spec
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Setup MSBuild
+      uses: microsoft/setup-msbuild@v2
+
+    - name: Build Solution
+      run: msbuild "msvc/parallel-rsp.sln" -m -p:Configuration=Release -p:Platform=Win32
+
+    - name: Archive Build Artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-output
+        path: msvc/Release/
+        if-no-files-found: error
