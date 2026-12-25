@@ -128,10 +128,6 @@ namespace CP
 		*rsp->cp0.cr[CP0_REGISTER_DMA_CACHE] &= ~0x7;
 		*rsp->cp0.cr[CP0_REGISTER_DMA_DRAM] &= ~0x7;
 
-		// Check length.
-		if (((*rsp->cp0.cr[CP0_REGISTER_DMA_CACHE] & 0xFFF) + length) > 0x1000)
-			length = 0x1000 - (*rsp->cp0.cr[CP0_REGISTER_DMA_CACHE] & 0xFFF);
-
 		unsigned i = 0;
 		uint32_t source = *rsp->cp0.cr[CP0_REGISTER_DMA_DRAM];
 		uint32_t dest = *rsp->cp0.cr[CP0_REGISTER_DMA_CACHE];
@@ -147,7 +143,7 @@ namespace CP
 			do
 			{
 				uint32_t source_addr = (source + j) & 0x7FFFFC;
-				uint32_t dest_addr = (dest + j) & 0x1FFC;
+				uint32_t dest_addr = (dest & 0x1000) | ((dest + j) & 0xFFC);
 				uint32_t word = rsp->rdram[source_addr >> 2];
 
 				if (dest_addr & 0x1000)
@@ -165,7 +161,7 @@ namespace CP
 			} while (j < length);
 
 			source += length + skip;
-			dest += length;
+			dest = (dest & 0x1000) | ((dest + length) & 0xFFF);
 		} while (++i <= count);
 
 		*rsp->cp0.cr[CP0_REGISTER_DMA_DRAM] = source;
@@ -190,10 +186,6 @@ namespace CP
 		*rsp->cp0.cr[CP0_REGISTER_DMA_CACHE] &= ~0x3;
 		*rsp->cp0.cr[CP0_REGISTER_DMA_DRAM] &= ~0x7;
 
-		// Check length.
-		if (((*rsp->cp0.cr[CP0_REGISTER_DMA_CACHE] & 0xFFF) + length) > 0x1000)
-			length = 0x1000 - (*rsp->cp0.cr[CP0_REGISTER_DMA_CACHE] & 0xFFF);
-
 		uint32_t dest = *rsp->cp0.cr[CP0_REGISTER_DMA_DRAM];
 		uint32_t source = *rsp->cp0.cr[CP0_REGISTER_DMA_CACHE];
 
@@ -209,7 +201,7 @@ namespace CP
 
 			do
 			{
-				uint32_t source_addr = (source + j) & 0x1FFC;
+				uint32_t source_addr = (source & 0x1000) | ((source + j) & 0xFFC);
 				uint32_t dest_addr = (dest + j) & 0x7FFFFC;
 
 				rsp->rdram[dest_addr >> 2] =
@@ -218,7 +210,7 @@ namespace CP
 				j += 4;
 			} while (j < length);
 
-			source += length;
+			source = (source & 0x1000) | ((source + length) & 0xFFF);
 			dest += length + skip;
 		} while (++i <= count);
 
