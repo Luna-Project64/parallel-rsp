@@ -13,6 +13,8 @@
 uint32_t m64p_rsp_yielded_on_semaphore;
 bool rsp_yield_aware = false;
 
+static uint32_t QueryRdramSize();
+
 namespace RSP
 {
 RSP_INFO rsp;
@@ -27,11 +29,14 @@ int SP_STATUS_TIMEOUT;
 int SP_SEMAPHORE_TIMEOUT;
 bool graphics_hle = false;
 bool audio_hle = false;
+uint32_t RdramSize;
+void *Rdram;
 
 namespace Zilmar
 {
 	short Set_GraphicsHle = 0;
 	short Set_AudioHle = 0;
+	short Set_RdramSize = 0;
 	enum SettingLocation
 	{
 		SettingType_ConstString = 0,
@@ -329,6 +334,7 @@ extern "C"
 	{
 		RSP::Zilmar::Set_GraphicsHle = RSP::Zilmar::FindSystemSettingId("HLE GFX");
 	    RSP::Zilmar::Set_AudioHle = RSP::Zilmar::FindSystemSettingId("HLE Audio");
+	    RSP::Zilmar::Set_RdramSize = RSP::Zilmar::FindSystemSettingId("RDRamSize");
 	}
 
 	EXPORT void CALL InitiateRSP(RSP_INFO Rsp_Info, unsigned int *CycleCount)
@@ -379,6 +385,8 @@ extern "C"
 		RSP::cpu->set_dmem(reinterpret_cast<uint32_t *>(Rsp_Info.DMEM));
 		RSP::cpu->set_imem(reinterpret_cast<uint32_t *>(Rsp_Info.IMEM));
 		RSP::cpu->set_rdram(reinterpret_cast<uint32_t *>(Rsp_Info.RDRAM));
+	    RSP::RdramSize = QueryRdramSize();
+	    RSP::Rdram = Rsp_Info.RDRAM;
 	}
 
 	EXPORT void CALL CloseDLL(void)
@@ -396,4 +404,12 @@ extern "C"
 	    rsp_yield_aware = true;
 	    return &m64p_rsp_yielded_on_semaphore;
 	}
+}
+
+static uint32_t QueryRdramSize()
+{
+	if (!RSP::Zilmar::Set_RdramSize)
+		return 0;
+
+	return RSP::Zilmar::GetSystemSetting(RSP::Zilmar::Set_RdramSize);
 }

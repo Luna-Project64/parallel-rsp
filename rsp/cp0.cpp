@@ -12,6 +12,8 @@ extern short semaphore_count[32];
 extern int SP_STATUS_TIMEOUT;
 extern int SP_SEMAPHORE_TIMEOUT;
 extern bool graphics_hle;
+extern uint32_t RdramSize;
+extern void *Rdram;
 } // namespace RSP
 extern uint32_t m64p_rsp_yielded_on_semaphore;
 extern bool rsp_yield_aware;
@@ -174,7 +176,95 @@ namespace CP
 		return rsp->dirty_blocks ? MODE_CHECK_FLAGS : MODE_CONTINUE;
 	}
 
-	static void rsp_dma_write(RSP::CPUState *rsp)
+#include <windows.h>
+
+#define PAGE_SIZE 4096
+#define MAX_PAGES (8*1024*1024) / PAGE_SIZE
+static uint16_t sUnprotectedPages[MAX_PAGES];
+static uint16_t sUnprotectedPagesCount = 0;
+
+static int32_t memoryFilter(uint32_t dwExptCode, void* lpExceptionPointer)
+{
+	LPEXCEPTION_POINTERS lpEP = (LPEXCEPTION_POINTERS)lpExceptionPointer;
+	uint32_t MemAddress = (char*)lpEP->ExceptionRecord->ExceptionInformation[1] - (char*)RSP::Rdram;
+
+	if (MemAddress >= RSP::RdramSize)
+	{
+		return EXCEPTION_EXECUTE_HANDLER;
+    }
+
+	uint32_t start = MemAddress;
+    uint32_t end = MemAddress + 16; // assume SSE2 will not access more than 16 bytes at once
+
+    uint16_t startPage = start / PAGE_SIZE;
+    uint16_t endPage = end / PAGE_SIZE;
+
+	for (int page = startPage; page <= endPage; page++)
+	{
+		void* addr = (void*)((uintptr_t)RSP::Rdram + page * PAGE_SIZE);
+        DWORD oldProtect;
+		BOOL ok = VirtualProtect(addr, PAGE_SIZE, PAGE_READWRITE, &oldProtect);
+		if (ok)
+		{
+			if (oldProtect == PAGE_READONLY)
+			{
+				sUnprotectedPages[sUnprotectedPagesCount++] = page;
+			}
+			else
+			{
+				// this should never happen... something is up with protection
+                VirtualProtect(addr, PAGE_SIZE, oldProtect, &oldProtect);
+            }
+		}
+	}
+
+	return EXCEPTION_CONTINUE_EXECUTION;
+}
+
+static void memoryProtectionInit()
+{
+	sUnprotectedPagesCount = 0;
+}
+
+static void memoryProtectionRollback()
+{
+	for (uint16_t i = 0; i < sUnprotectedPagesCount; i++)
+	{
+		uint16_t page = sUnprotectedPages[i];
+		void* addr = (void*)((uintptr_t)RSP::Rdram + page * PAGE_SIZE);
+		DWORD oldProtect;
+		VirtualProtect(addr, PAGE_SIZE, PAGE_READONLY, &oldProtect);
+	}
+}
+
+struct MemoryProtectionGuard
+{
+	MemoryProtectionGuard()
+	{
+		memoryProtectionInit();
+	}
+	~MemoryProtectionGuard()
+	{
+		memoryProtectionRollback();
+	}
+};
+
+#ifdef DOWS
+#include "wine/exception.h"
+#define GLN_TRY __TRY
+#define GLN_EXCEPT __EXCEPT(dows_filter)
+#define GLN_ENDTRY __ENDTRY
+static int dows_filter(struct _EXCEPTION_POINTERS* ptr)
+{
+	return memoryFilter(ptr->ExceptionRecord->ExceptionCode, ptr);
+}
+#else
+#define GLN_TRY __try
+#define GLN_EXCEPT __except (memoryFilter(_exception_code(), _exception_info()))
+#define GLN_ENDTRY
+#endif
+
+	static void rsp_dma_write_impl(RSP::CPUState *rsp)
 	{
 		uint32_t length_reg = *rsp->cp0.cr[CP0_REGISTER_DMA_WRITE_LENGTH];
 		uint32_t length = (length_reg & 0xFFF) + 1;
@@ -220,6 +310,19 @@ namespace CP
 #ifdef INTENSE_DEBUG
 		log_rsp_mem_parallel();
 #endif
+	}
+	
+	static void rsp_dma_write(RSP::CPUState *rsp)
+	{
+		MemoryProtectionGuard memGuard;
+		GLN_TRY
+		{
+			rsp_dma_write_impl(rsp);
+		}
+		GLN_EXCEPT
+		{
+		}
+		GLN_ENDTRY
 	}
 #endif
 
