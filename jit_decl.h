@@ -1,5 +1,13 @@
 #pragma once
 
+#ifdef DOWS
+
+#define JIT_DECL
+#define JIT_VECTORDECL
+#define JIT_UA_DECL
+
+#else
+
 #ifndef __x86_64__
 #define HAS_FASTCALL
 #endif
@@ -16,4 +24,6 @@
 #define JIT_UA_DECL __stdcall
 #else
 #define JIT_UA_DECL JIT_DECL
+#endif
+
 #endif

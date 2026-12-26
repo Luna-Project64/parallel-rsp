@@ -30,9 +30,12 @@ endif()
 # Root of the parallel-rsp source tree (one level up from linux/).
 get_filename_component(PARALLEL_RSP_ROOT ${CMAKE_SOURCE_DIR}/.. ABSOLUTE)
 
+set(DOWS ${CMAKE_SOURCE_DIR}/dows-release)
+
 add_compile_options(
     -mssse3
     -fms-extensions
+    -ivfsoverlay ${DOWS}/win.yaml
     -Wall -Wextra
     -Wno-missing-field-initializers
     -Wno-empty-body
@@ -114,8 +117,17 @@ endif()
 target_compile_definitions(parallel-rsp PRIVATE
     PARALLEL_INTEGRATION
     PARALLEL_RSP_LIGHTNING
-    DOWS
+    DOWS __WINESRC__ WINE_UNICODE_NATIVE WINE_UNIX_LIB _M_X64
+    _WCHAR_T_DEFINED _WCTYPE_T_DEFINED
 )
+
+target_include_directories(parallel-rsp PRIVATE
+    /dows
+    ${DOWS}/include
+    ${DOWS}/idl
+)
+
+target_link_libraries(parallel-rsp PRIVATE ${DOWS}/lib/libdows.so)
 
 target_compile_options(parallel-rsp PRIVATE -fvisibility=default)
 
