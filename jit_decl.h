@@ -6,7 +6,7 @@
 
 #define JIT_DECL __fastcall
 
-#if defined(_WIN32) && !defined(__x86_64__) && !defined(_M_X64)
+#if defined(_WIN32) && (defined(_MSC_VER) || (!defined(__x86_64__) && !defined(_M_X64)))
 #define JIT_VECTORDECL __vectorcall
 #else
 #define JIT_VECTORDECL

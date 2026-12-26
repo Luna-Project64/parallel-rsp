@@ -982,7 +982,12 @@ void CPU::jit_instruction(jit_state_t *_jit, uint32_t pc, uint32_t instr,
 		{
 			jit_pushargi(vt);
 #if defined(__x86_64__) || defined(_M_X64)
+#ifdef _WIN32
+			// Win64 vectorcall assigns registers by argument position instead of in XMM order
+			jit_ldxi_f(_XMM2, JIT_REGISTER_STATE, offsetof(CPUState, cp2.regs[vs].e));
+#else
 			jit_ldxi_f(_XMM0, JIT_REGISTER_STATE, offsetof(CPUState, cp2.regs[vs].e));
+#endif
 			jit_end_call(_jit, (Func)vuopv);
 			jit_stxi_f(offsetof(CPUState, cp2.regs[vd].e), JIT_REGISTER_STATE, _XMM0);
 #else
